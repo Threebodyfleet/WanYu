@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="cn.wanyu.watch" android:versionCode="3" android:versionName="1.2.0">
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="37"/>
+    <uses-feature android:name="android.hardware.type.watch" android:required="true"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <queries>
+        <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
+    </queries>
+    <application android:label="腕语" android:icon="@drawable/mark" android:theme="@style/App"
+        android:allowBackup="false" android:usesCleartextTraffic="false"
+        android:enableOnBackInvokedCallback="true" android:supportsRtl="true">
+        <meta-data android:name="com.google.android.wearable.standalone" android:value="true"/>
+        <meta-data android:name="com.google.wear.ENABLE_GLOBAL_STATUS_BAR" android:value="true"/>
+        <activity android:name=".MainActivity" android:exported="true"
+            android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
+            android:configChanges="screenSize|smallestScreenSize|orientation|keyboardHidden|keyboard|uiMode|density|fontScale">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
