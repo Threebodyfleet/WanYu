@@ -61,9 +61,10 @@ namespace WanYu {
             }else{
                 Mark(g,62,33,27); Text(g,"腕语",19,Color.White,92,32,68,28,true);
                 if(mode==1){
-                    Text(g,"尚未连接 ChatGPT",12,gray,0,63,200,16,false,true);
-                    Pill(g,Mint,28,85,144,44,22);Text(g,"连接账号",14,Ink,28,85,144,44,true,true);
-                    Pill(g,panel,40,134,120,42,21);Text(g,"本地体验",14,Color.White,40,134,120,42,false,true);
+                    Pill(g,Mint,28,71,144,44,22);Text(g,"手表助手",14,Ink,28,71,144,44,true,true);
+                    Pill(g,panel,19,120,78,43,21);Text(g,"连接账号",13,Color.White,19,120,78,43,true,true);
+                    Pill(g,panel,102,120,78,43,21);Text(g,"本地体验",13,Color.White,102,120,78,43,true,true);
+                    Text(g,"尚未登录",11,gray,0,167,200,16,false,true);
                 }else{
                     Pill(g,panel,15,77,46,46,23);Pill(g,panel,139,77,46,46,23);Pill(g,Mint,68,68,64,64,32);
                     using(var p=new Pen(Color.White,1.8f)){
@@ -77,12 +78,10 @@ namespace WanYu {
                         p.StartCap=p.EndCap=LineCap.Round;g.DrawArc(p,88,85,24,24,0,180);
                         g.DrawLine(p,100,109,100,116);g.DrawLine(p,95,116,105,116);
                     }
-                    Pill(g,Color.FromArgb(36,38,52),42,138,116,43,21);
-                    Pill(g,Color.FromArgb(65,58,112),69,149,23,20,4);
-                    g.FillEllipse(Brushes.PeachPuff,80,152,6,6);
-                    g.FillPolygon(Brushes.LightSteelBlue,new[]{new PointF(69,164),new PointF(76,155),new PointF(88,169),new PointF(71,169)});
-                    g.FillPolygon(Brushes.Aquamarine,new[]{new PointF(75,169),new PointF(85,160),new PointF(92,164),new PointF(91,169)});
-                    Text(g,"画图",14,Color.White,96,138,42,43,true,true);
+                    Pill(g,Color.FromArgb(15,56,47),29,138,79,43,21);
+                    Text(g,"手表助手",13,Mint,29,138,79,43,true,true);
+                    Pill(g,panel,113,138,58,43,21);
+                    Text(g,"画图",13,Color.White,113,138,58,43,true,true);
                 }
             }
             g.Restore(save);
@@ -112,7 +111,7 @@ namespace WanYu {
         [DllImport("user32.dll",CharSet=CharSet.Unicode)]
         static extern IntPtr SendMessage(IntPtr hwnd,int msg,IntPtr wParam,string text);
         public Setup(){
-            Text="腕语 1.2  ·  Galaxy Watch 安装助手";ClientSize=new Size(824,590);
+            Text="腕语 1.3  ·  Galaxy Watch 安装助手";ClientSize=new Size(824,590);
             Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
             AutoScaleMode=AutoScaleMode.None;DoubleBuffered=true;BackColor=Color.FromArgb(249,251,250);
@@ -149,7 +148,7 @@ namespace WanYu {
                 "在「设置 → 关于手表 → 软件信息」中，连续点 5 次软件版本。\n\n在开发者选项打开 ADB 调试和无线调试，再点「配对新设备」。",
                 "回到「无线调试」主页，找到 IP 地址和端口。\n\n这里的端口通常与配对页面不同。请以手表当前显示为准。",
                 "点击右侧按钮，核对助手和表上的四位字符，再在手表确认。\n\n账号密码只在官方登录页输入。助手不会要求 API Key。",
-                "关闭手表的无线调试和 ADB 调试。之后可以断开电脑。\n\n打开腕语，轻点麦克风或键盘提问，转动表圈阅读。"};
+                "关闭手表的无线调试和 ADB 调试。之后可以断开电脑。\n\n打开「手表助手」，试试「查看电量」或「计时三分钟」。"};
             int ix=finished?3:stage;
             Theme.Text(g,leftTitles[ix],18,Theme.Mint,25,364,240,28,true);
             using(var f=Theme.Font(14))using(var b=new SolidBrush(Color.FromArgb(215,231,224)))
@@ -167,7 +166,7 @@ namespace WanYu {
             string[] heading={"与手表配对","安装腕语","连接 ChatGPT","腕语已就绪"};
             string[] desc={
                 "电脑和手表连接同一 Wi-Fi。请填写手表「配对新设备」页面显示的信息，并保持该页面打开。",
-                "填写手表「无线调试」主页上的地址和端口。从 1.0 或 1.1 升级请点「安装到手表」，保留原有登录。",
+                "填写手表「无线调试」主页上的地址和端口。从旧版升级请点「安装到手表」，保留原有登录。",
                 "使用现有账号和可用的套餐额度。登录需要手表能直接访问 OpenAI，且账号及所在地区支持此功能。",
                 "已完成授权。现在关闭手表的调试开关，即可在手表上独立发起新对话。"};
             int s=finished?3:n;
@@ -241,7 +240,7 @@ namespace WanYu {
                     });
                     if(IsDisposed)return;
                     if(step==0){paired=target;Render(1);Report("配对成功。请返回无线调试主页，填写连接端口。");}
-                    else{connected=target;Render(2);Report(loginOnly?"已连接手表。":"腕语 1.2 已安装。手表已登录时，点下方「完成安装，断开连接」即可。");}
+                    else{connected=target;Render(2);Report(loginOnly?"已连接手表。":"腕语 1.3 已安装。手表已登录时，点下方「完成安装，断开连接」即可。");}
                 }else{
                     Report("正在准备本机登录窗口…");
                     using(Bridge b=new Bridge()){

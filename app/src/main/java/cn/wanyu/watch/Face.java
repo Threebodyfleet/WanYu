@@ -277,7 +277,11 @@ abstract class Face extends Activity {
     }
     void clickable(View v,int bg,Runnable task){
         v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x50FFFFFF),solid(bg,u(50)),null));
-        v.setClickable(true);v.setFocusable(true);v.setOnClickListener(x->task.run());
+        FrameLayout screen=root;
+        v.setClickable(true);v.setFocusable(true);
+        v.setOnClickListener(x->{
+            if(root==screen&&screen.getVisibility()==View.VISIBLE&&!isFinishing())task.run();
+        });
     }
     TextView action(String text,int bg,int fg,int width,int h,int gap,Runnable task){
         TextView t=style(new TextView(this),14,fg,true);t.setText(text);

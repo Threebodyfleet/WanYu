@@ -26,7 +26,8 @@ public final class MainActivity extends Face {
     private TextToSpeech tts;
     private boolean ttsReady,foreground;
     private EditText editor;
-    private static final int SPEECH=51,ART_SPEECH=52;
+    private static final int SPEECH=51,ART_SPEECH=52,ASSIST_SPEECH=53;
+    private final Assistant assistant=new Assistant(this);
     private Drawing latest;
     private PictureView zoomPicture;
     private static final String EXAMPLE="白天也能看见月亮吗？";
@@ -48,15 +49,36 @@ public final class MainActivity extends Face {
         if(vault!=null&&running==null)launch(intent);
     }
     private void launch(Intent intent){
+        try{handleEntry(intent);}catch(android.os.BadParcelableException|ClassCastException invalid){
+            setIntent(new Intent());home();
+        }
+    }
+    private void handleEntry(Intent intent){
+        // Only preview shared text. An external app cannot authorize a command or a model request.
+        if(Intent.ACTION_SEND.equals(intent.getAction())){
+            String value="";
+            try{
+                if("text/plain".equals(intent.getType())){
+                    CharSequence in=intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+                    if(in!=null&&in.length()<=1200)value=in.toString();
+                }
+            }catch(RuntimeException ignored){}
+            setIntent(new Intent());assistant.received(value);return;
+        }
+        if(Intent.ACTION_ASSIST.equals(intent.getAction())){
+            setIntent(new Intent());assistant.hub();return;
+        }
         int dp=intent.getIntExtra("watchPort",0),bp=intent.getIntExtra("browserPort",0);
         String t=intent.getStringExtra("ticket");
         if(dp>=1024&&dp<65536&&bp>=1024&&bp<65536&&t!=null&&t.matches("[0-9a-f]{40}")){
             devicePort=dp;browserPort=bp;ticket=t;intent.removeExtra("ticket");
             chooseLogin();
-        }else home();
+        }else if(Intent.ACTION_MAIN.equals(intent.getAction())&&assistant.resumeSteps()){
+            // A launcher shortcut can bring the user back after handing a step to another app.
+        }else if(assistant.startHere())assistant.hub();else home();
     }
     private void later(Runnable r){runOnUiThread(()->{if(!dead)r.run();});}
-    private <T> void run(Job<T> job,Done<T> done,Failed fail){
+    <T> void run(Job<T> job,Done<T> done,Failed fail){
         if(running!=null)return;
         Live op=new Live();running=op;
         worker.execute(()->{
@@ -76,7 +98,7 @@ public final class MainActivity extends Face {
             });}
         });
     }
-    private void cancel(){if(running!=null){running.cancel();running=null;}awake(false);}
+    void cancel(){if(running!=null){running.cancel();running=null;}awake(false);}
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
     private void stopVoice(){if(tts!=null)tts.stop();}
     @Override void page(Runnable back){
@@ -87,14 +109,21 @@ public final class MainActivity extends Face {
         }
         super.page(back);
     }
-    private void reset(){turns.clear();latest=null;stopVoice();}
+    private void reset(){turns.clear();latest=null;assistant.clear();stopVoice();}
     private void tryDemo(){reset();demo=true;home();}
-    private void home(){
+    boolean online(){return vault!=null&&!demo&&granted(current);}
+    void plan(String text,Done<java.util.List<Command>> done,Failed fail){
+        if(!online()){guide();return;}
+        run(op->op.suggest(vault.current(),text,p->vault.store(p,false)),done,fail);
+    }
+    void home(){
         page(null);stack.setPadding(0,u(13),0,u(7));time();brand(demo?"本地体验":"腕语");
         if(!demo&&!granted(current)){
-            label(current.has("access_token")?"套餐授权未开启":"尚未连接 ChatGPT",12,SOFT,145,2);
-            main("连接账号",this::guide);
-            action("本地体验",PANEL,TEXT,120,42,5,this::tryDemo);
+            main("手表助手",assistant::hub);
+            LinearLayout entries=row(166,43,5);
+            little(entries,"连接账号",78,0,false,this::guide);
+            little(entries,"本地体验",78,5,false,this::tryDemo);
+            label(current.has("access_token")?"待授权":"尚未登录",11.5f,SOFT,98,4);
             if(current.has("client_id"))link("账号管理",this::accounts);
             return;
         }
@@ -102,16 +131,12 @@ public final class MainActivity extends Face {
         symbol(bar,TYPE,"键盘输入",46,0,false,()->compose(""));
         symbol(bar,MIC,"语音提问",64,7,true,this::voice);
         symbol(bar,MENU,"更多选项",46,7,false,this::menu);
+        LinearLayout r=row(164,43,5);
+        if(!demo)little(r,turns.isEmpty()?"手表助手":"助手",turns.isEmpty()?79:58,0,true,assistant::hub);
         if(turns.isEmpty()&&!demo){
-            LinearLayout draw=row(116,43,6);
-            clickable(draw,0xFF242634,this::studio);
-            ImageView picture=new ImageView(this);picture.setImageResource(R.drawable.landscape);
-            draw.addView(picture,u(24),u(21));
-            TextView label=style(new TextView(this),15,TEXT,true);label.setText("画图");label.setPadding(u(7),0,0,0);
-            draw.addView(label);draw.setContentDescription("开始画图");
+            little(r,"画图",58,5,false,this::studio).setContentDescription("开始画图");
         }else{
-            LinearLayout r=row(158,43,5);
-            little(r,"画图",58,0,true,this::studio);
+            if(demo)little(r,"画图",58,0,true,this::studio);
             little(r,turns.isEmpty()?"阅读示例":"上次回答",80,5,false,()->{
                 if(turns.isEmpty())turns.add(new String[]{EXAMPLE,SAMPLE});
                 answer(turns.size()-1);
@@ -143,19 +168,20 @@ public final class MainActivity extends Face {
                 main("清除并开始",()->{reset();home();});alt("取消",this::menu);
             });
         }
+        alt("手表助手",assistant::hub);
         alt("画图",this::studio);
         alt("我的画作",()->album(0));
         alt("表圈速度",this::reading);
         if(demo){
             main("退出体验",()->{demo=false;reset();home();});
-            note("仅演示界面。示例为预设文字，系统语音服务可能需要联网。");
+            note("问答为本地示例。手表助手会在你确认后调用真实应用。系统语音服务可能联网。");
         }else{
             alt("选择模型",this::models);alt("账号管理",this::accounts);alt("管理用量",this::usage);
             note("仅在内存保留最近六轮问答。进程结束即清空。");
         }
         link("回到首页",this::home);
     }
-    private void guide(){
+    void guide(){
         page(this::home);time();title("连接账号");
         note("在电脑打开腕语助手\n连接手表后选择登录");
         alt("查看步骤",()->{
@@ -292,37 +318,44 @@ public final class MainActivity extends Face {
     }
 
     private void voice(){voice(false);}
-    private void voice(boolean paint){
+    void assistVoice(){voice(ASSIST_SPEECH);}
+    private void voice(boolean paint){voice(paint?ART_SPEECH:SPEECH);}
+    private void voice(int mode){
+        boolean paint=mode==ART_SPEECH;
         Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"zh-CN");
-        i.putExtra(RecognizerIntent.EXTRA_PROMPT,paint?"想画什么？":"想问什么？");
+        i.putExtra(RecognizerIntent.EXTRA_PROMPT,paint?"想画什么？":mode==ASSIST_SPEECH?"说出手表指令":"想问什么？");
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
-        try{startActivityForResult(i,paint?ART_SPEECH:SPEECH);}
-        catch(Exception x){toast("系统语音不可用，请使用键盘");compose("",paint);}
+        try{startActivityForResult(i,mode);}
+        catch(Exception x){toast("系统语音不可用，请使用键盘");compose("",mode);}
     }
     @Override public void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
-        if((request!=SPEECH&&request!=ART_SPEECH)||result==RESULT_CANCELED)return;
+        if((request!=SPEECH&&request!=ART_SPEECH&&request!=ASSIST_SPEECH)||result==RESULT_CANCELED)return;
         boolean paint=request==ART_SPEECH;
         ArrayList<String> choices=data==null?null:data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
         if(result==RESULT_OK&&choices!=null&&!choices.isEmpty()&&choices.get(0)!=null&&!choices.get(0).trim().isEmpty()){
             String q=choices.get(0).trim();
-            if(paint)draft(q,ArtRequest.isIcon(q));else confirm(q);
-        }else {toast("没有听清，请打字或重试");compose("",paint);}
+            if(request==ASSIST_SPEECH)assistant.route(q,true);else if(paint)draft(q,ArtRequest.isIcon(q));else confirm(q);
+        }else {toast("没有听清，请打字或重试");compose("",request);}
     }
     private void confirm(String question){
+        if(!demo&&assistant.route(question,false))return;
         if(!demo&&ArtRequest.detect(question)){draft(question,ArtRequest.isIcon(question));return;}
         page(this::home);time();title(demo?"本地输入测试":"确认问题");
         paragraph(question);main(demo?"试试效果":"发送",()->send(question));
         alt("修改文字",()->compose(question));alt("重新说",this::voice);link("取消",this::home);
     }
     private void compose(String value){compose(value,false);}
-    private void compose(String value,boolean paint){
-        Runnable exit=paint?this::studio:this::home;
-        page(exit);time();label(paint?"描述画面":demo?"本地输入测试":"输入问题",15,MINT,140,3);
+    void assistantEdit(String value){compose(value,ASSIST_SPEECH);}
+    private void compose(String value,boolean paint){compose(value,paint?ART_SPEECH:SPEECH);}
+    private void compose(String value,int mode){
+        boolean paint=mode==ART_SPEECH,command=mode==ASSIST_SPEECH;
+        Runnable exit=command?assistant::hub:paint?this::studio:this::home;
+        page(exit);time();label(command?"输入指令":paint?"描述画面":demo?"本地输入测试":"输入问题",15,MINT,140,3);
         EditText e=style(new EditText(this),15,TEXT,false);editor=e;
-        e.setHintTextColor(SOFT);e.setHint(paint?"想画什么？":"点此打字");
+        e.setHintTextColor(SOFT);e.setHint(command?"例如，查看电量":paint?"想画什么？":"点此打字");
         e.setMinLines(1);e.setMaxLines(4);e.setGravity(Gravity.CENTER);e.setMinHeight(u(47));
         e.setBackground(solid(PANEL,u(16)));e.setPadding(u(10),u(8),u(10),u(8));
         e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
@@ -331,14 +364,14 @@ public final class MainActivity extends Face {
         add(e,151,-1,10);
         Runnable submit=()->{
             String s=e.getText().toString().trim();
-            if(s.isEmpty())toast(paint?"先描述画面":"先输入问题");
-            else if(paint)draft(s,ArtRequest.isIcon(s));else send(s);
+            if(s.isEmpty())toast(command?"先输入指令":paint?"先描述画面":"先输入问题");
+            else if(command)assistant.route(s,true);else if(paint)draft(s,ArtRequest.isIcon(s));else send(s);
         };
-        main(paint?"下一步":demo?"试试效果":"发送",submit);
+        main(command?"预览指令":paint?"下一步":demo?"试试效果":"发送",submit);
         e.setOnEditorActionListener((v,action,key)->{
             if(action==EditorInfo.IME_ACTION_DONE||action==EditorInfo.IME_ACTION_SEND){
                 String s=e.getText().toString().trim();
-                if(!s.isEmpty()){if(paint)draft(s,ArtRequest.isIcon(s));else confirm(s);}return true;
+                if(!s.isEmpty()){if(command)assistant.route(s,true);else if(paint)draft(s,ArtRequest.isIcon(s));else confirm(s);}return true;
             }return false;
         });
         link("取消",exit);
@@ -346,16 +379,19 @@ public final class MainActivity extends Face {
         e.postDelayed(()->{if(e==editor&&!dead)((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(e,InputMethodManager.SHOW_IMPLICIT);},250);
     }
     private void send(String q){
+        if(!demo&&assistant.route(q,false))return;
         if(!demo&&ArtRequest.detect(q)){draft(q,ArtRequest.isIcon(q));return;}
         sendText(q);
     }
-    private void sendText(String q){
+    void sendText(String q){sendText(q,null);}
+    // Shared text and status reports never borrow chat history or enter subsequent prompts.
+    void sendText(String q,Runnable isolatedBack){
         if(running!=null)return;
         if(q.length()>1200){toast("问题最多 1200 字");return;}
         if(demo){put(q,DEMO_MSG);return;}
         if(!granted(current)){guide();return;}
-        ArrayList<String[]> history=new ArrayList<>(turns);
-        Runnable stop=()->{cancel();confirm(q);};
+        ArrayList<String[]> history=isolatedBack==null?new ArrayList<>(turns):new ArrayList<>();
+        Runnable stop=()->{cancel();if(isolatedBack==null)confirm(q);else isolatedBack.run();};
         page(stop);awake(true);
         label("腕语",15,MINT,100,4);
         TextView answer=paragraph("正在思考…");
@@ -365,13 +401,24 @@ public final class MainActivity extends Face {
         })),s->{
             // Keep the reader's place if they already scrolled a streaming answer.
             int offset=scroller.getScrollY()-answer.getTop();
-            put(q,s,scroller.getScrollY()>0?offset:null);
+            if(isolatedBack==null)put(q,s,scroller.getScrollY()>0?offset:null);
+            else standalone(s,isolatedBack,scroller.getScrollY());
         },x->{
             page(this::home);time();title("未完成");note(message(x));
             if(x instanceof Problem&&(((Problem)x).status==429||((Problem)x).code.contains("usage_limit")))main("管理用量",this::usage);
             if(x instanceof Problem&&(((Problem)x).status==401||!granted(current)))main("登录账号",this::guide);
-            alt("查看原问题",()->confirm(q));link("回到首页",this::home);
+            if(isolatedBack==null)alt("查看原问题",()->confirm(q));else alt("返回",isolatedBack);
+            link("回到首页",this::home);
         });
+    }
+    private void standalone(String text,Runnable back,int scroll){
+        page(back);label("腕语 · GPT",14,MINT,110,4);paragraph(text);
+        Runnable here=()->standalone(text,back,0);
+        alt("朗读或停止",()->read(text));
+        alt("交给手表",()->assistant.fromAnswer(text,here));
+        alt("分享回答",()->assistant.share(text,here));link("返回",back);
+        ScrollView target=scroller;
+        if(scroll>0)target.post(()->{if(target==scroller)target.scrollTo(0,scroll);});
     }
     private void put(String q,String a){put(q,a,null);}
     private void put(String q,String a,Integer readingOffset){
@@ -408,7 +455,12 @@ public final class MainActivity extends Face {
             captions.addView(caption,new LinearLayout.LayoutParams(0,-2,1));
         }
         if(turns.size()>1)alt("本轮对话",this::history);
-        if(!demo){alt("转为画图",()->draft(pair[0],ArtRequest.isIcon(pair[0])));label("使用 ChatGPT 套餐",11.8f,SOFT,145,9);}
+        if(!demo){
+            alt("交给手表",()->assistant.fromAnswer(pair[1],()->answer(i)));
+            alt("转为画图",()->draft(pair[0],ArtRequest.isIcon(pair[0])));
+            label("使用 ChatGPT 套餐",11.8f,SOFT,145,9);
+        }
+        alt("分享回答",()->assistant.share(pair[1],()->answer(i)));
         link("回到首页",this::home);
     }
     private void history(){
@@ -419,7 +471,7 @@ public final class MainActivity extends Face {
         }
         link("回到首页",this::home);
     }
-    private TextView little(LinearLayout row,String label,int w,int gap,boolean selected,Runnable fn){
+    TextView little(LinearLayout row,String label,int w,int gap,boolean selected,Runnable fn){
         TextView t=style(new TextView(this),w<=68?13.5f:13,TEXT,true);t.setText(label);
         t.setTextColor(selected?MINT:TEXT);clickable(t,selected?DIM:PANEL,fn);
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(u(w),-1);
@@ -519,6 +571,7 @@ public final class MainActivity extends Face {
         else{
             label("已保存 PNG",14,MINT,148,9);
             note(d.saved.startsWith("private:")?"手表应用内":"Pictures/WanYu");
+            if(WatchBridge.shareable(d.saved))alt("分享 PNG",()->assistant.sharePng(d.saved,()->showArt(d,back)));
         }
         label("点图放大 · 表圈或双指缩放",12,SOFT,155,8);
         label("1024 × 1024",12,SOFT,138,4);
@@ -556,7 +609,9 @@ public final class MainActivity extends Face {
         run(op->Pictures.save(getApplicationContext(),d),id->{
             page(()->showArt(d,back));time();title("已保存 PNG");
             note(id.startsWith("private:")?"系统图库不可用，已存入腕语应用目录。":"已保存到手表\nPictures/WanYu");
-            main("查看画作",()->album(0));alt("返回画图",this::studio);
+            main("查看画作",()->album(0));
+            if(WatchBridge.shareable(id))alt("分享 PNG",()->assistant.sharePng(id,()->showArt(d,back)));
+            alt("返回画图",this::studio);
         },x->error(x,()->showArt(d,back)));
     }
     private void album(int from){

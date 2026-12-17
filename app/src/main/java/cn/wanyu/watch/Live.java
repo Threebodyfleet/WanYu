@@ -28,7 +28,7 @@ class Live {
         c.setInstanceFollowRedirects(false); c.setUseCaches(false);
         c.setConnectTimeout(15000); c.setReadTimeout(streaming?90000:25000);
         c.setRequestProperty("Accept",streaming?"text/event-stream":"application/json");
-        c.setRequestProperty("User-Agent","WanYu/1.2 (Wear OS)");
+        c.setRequestProperty("User-Agent","WanYu/1.3 (Wear OS)");
         if(token!=null)c.setRequestProperty("Authorization","Bearer "+token);
         if(data!=null) {
             c.setRequestMethod("POST");c.setDoOutput(true);
@@ -135,12 +135,17 @@ class Live {
         return catalog(json(API+"/models",null,required(a,"access_token")));
     }
     String ask(JSONObject account,List<String[]> history,String question,Save save,Partial cb) throws Exception{
-        return request(account,history,question,null,save,cb);
+        return request(account,history,question,null,false,save,cb);
     }
     String draw(JSONObject account,ArtRequest art,Save save,Partial cb) throws Exception {
-        return request(account,null,null,art,save,cb);
+        return request(account,null,null,art,false,save,cb);
     }
-    private String request(JSONObject account,List<String[]> history,String question,ArtRequest art,Save save,Partial cb) throws Exception {
+    List<Command> suggest(JSONObject account,String goal,Save save) throws Exception{
+        String data=request(account,java.util.Collections.emptyList(),goal,null,true,save,partial->{});
+        check();
+        return Command.suggestions(data,java.time.ZonedDateTime.now());
+    }
+    private String request(JSONObject account,List<String[]> history,String question,ArtRequest art,boolean planning,Save save,Partial cb) throws Exception {
         JSONObject a=fresh(account,save);
         if(a.optString("model","").isEmpty()){
             JSONObject choice=models(a).getJSONObject(0);
@@ -149,7 +154,9 @@ class Live {
         }
         check();
         String model=required(a,"model");
-        String body=(art==null?body(model,history,question):art.body(model)).toString();
+        JSONObject payload=art==null?body(model,history,question):art.body(model);
+        if(planning)payload.put("instructions",Command.PROMPT);
+        String body=payload.toString();
         HttpURLConnection c=open(API+"/responses",body,required(a,"access_token"),true);
         active=c;
         try{

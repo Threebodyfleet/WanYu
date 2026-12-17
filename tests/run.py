@@ -11,8 +11,9 @@ compiler=Path(os.environ['SystemRoot'])/'Microsoft.NET'/'Framework64'/'v4.0.3031
 with tempfile.TemporaryDirectory() as tmp:
     d=Path(tmp)
     cp=str(d)+os.pathsep+str(jsonlib)
-    run('javac','--release','11','-encoding','UTF-8','-cp',jsonlib,'-d',d,java/'Plan.java',java/'ArtRequest.java',java/'Live.java',tests/'Checks.java')
+    run('javac','--release','11','-encoding','UTF-8','-cp',jsonlib,'-d',d,java/'Plan.java',java/'ArtRequest.java',java/'Command.java',java/'Live.java',tests/'Checks.java',tests/'AssistantChecks.java')
     run('java','-cp',cp,'cn.wanyu.watch.Checks')
+    run('java','-cp',cp,'cn.wanyu.watch.AssistantChecks')
     run(compiler,'/nologo','/target:exe','/codepage:65001','/r:System.IO.Compression.dll',
         '/r:System.IO.Compression.FileSystem.dll','/r:System.Web.dll','/main:WanYu.ConnectionTest',
         '/out:'+str(d/'checks.exe'),*sorted((root/'desktop').glob('*.cs')),tests/'Connection.cs')

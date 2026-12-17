@@ -55,7 +55,155 @@ public class DialTest {
     void start()throws Exception{
         controller=Robolectric.buildActivity(MainActivity.class).setup();
         a=controller.get();
+        Shadows.shadowOf(a.getSystemService(android.os.BatteryManager.class)).setIntProperty(
+            android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY,82);
+        org.robolectric.shadows.ShadowStatFs.registerStats(a.getFilesDir(),16000000,4000000,3600000);
         for(int i=0;i<60&&find(a.root,"本地体验")==null;i++){Thread.sleep(20);waitUI();}
+    }
+    Intent pending(){return Shadows.shadowOf(a).getNextStartedActivity();}
+    void command(String text)throws Exception{
+        hit("打字");
+        Field field=MainActivity.class.getDeclaredField("editor");field.setAccessible(true);
+        ((EditText)field.get(a)).setText(text);hit("预览指令");
+    }
+    void online()throws Exception{
+        Field ac=MainActivity.class.getDeclaredField("current");ac.setAccessible(true);
+        ac.set(a,new JSONObject().put("access_token","dummy").put("scope",Plan.GRANT));
+        a.onNewIntent(new Intent());waitUI();
+    }
+    @Test public void watchHubAndTimer()throws Exception{
+        start();hit("手表助手");shot("assistant");
+        fit("说指令");fit("打字");fit("全部应用");fit("快捷操作");
+        hit("快捷操作");shot("shortcuts");hit("蓝牙");assertNull(pending());
+        hit("取消");command("三分半倒计时");shot("timer");
+        assertNotNull(find(a.root,"计时 3分钟30秒"));assertNull(pending());
+        View old=find(a.root,"提交给时钟");hit("提交给时钟");old.performClick();
+        Intent sent=pending();
+        assertEquals(android.provider.AlarmClock.ACTION_SET_TIMER,sent.getAction());
+        assertEquals(210,sent.getIntExtra(android.provider.AlarmClock.EXTRA_LENGTH,-1));
+        assertFalse(sent.getBooleanExtra(android.provider.AlarmClock.EXTRA_SKIP_UI,true));
+        assertNull(pending());
+        assertNotNull(find(a.root,"已请求"));
+    }
+    @Test public void clockShortcutsOnlyShowTheClock()throws Exception{
+        start();hit("手表助手");hit("快捷操作");hit("闹钟");
+        assertNull(find(a.root,"发送媒体按键"));assertNull(pending());hit("打开时钟");
+        assertEquals(android.provider.AlarmClock.ACTION_SHOW_ALARMS,pending().getAction());
+        hit("返回助手");hit("快捷操作");hit("计时器");assertNull(pending());hit("打开时钟");
+        assertEquals(android.provider.AlarmClock.ACTION_SHOW_TIMERS,pending().getAction());assertNull(pending());
+    }
+    @Test public void externalInputRequiresChoice()throws Exception{
+        start();
+        a.onNewIntent(new Intent(Intent.ACTION_ASSIST).putExtra(Intent.EXTRA_TEXT,"计时五分钟"));waitUI();
+        assertNotNull(find(a.root,"说指令"));assertNull(pending());
+        a.onNewIntent(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"给12345发短信：到家了"));waitUI();
+        assertNotNull(find(a.root,"收到分享"));assertNull(pending());
+        assertNull(find(a.root,"去写短信"));hit("编辑为指令");assertNull(pending());
+        hit("预览指令");assertNotNull(find(a.root,"短信草稿"));assertNull(pending());
+        hit("去写短信");Intent message=pending();assertEquals(Intent.ACTION_SENDTO,message.getAction());
+        assertEquals("smsto:12345",message.getDataString());assertEquals("到家了",message.getStringExtra("sms_body"));
+        assertNull(pending());
+        a.onNewIntent(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"A".repeat(1300)));
+        assertNotNull(find(a.root,"未收到文字"));
+    }
+    @Test public void assistantStartupAndStatus()throws Exception{
+        start();hit("手表助手");hit("手表状态");shot("watchstatus");hit("刷新状态");a.back();
+        hit("按键与启动");hit("启动时进助手");a.onNewIntent(new Intent(Intent.ACTION_MAIN));waitUI();
+        assertNotNull(find(a.root,"说指令"));assertNull(pending());
+        hit("按键与启动");hit("改为腕语首页");a.onNewIntent(new Intent(Intent.ACTION_MAIN));waitUI();
+        assertNotNull(find(a.root,"连接账号"));
+    }
+    @Test public void multipleActionsNeverAutoRun()throws Exception{
+        start();hit("手表助手");command("打开蓝牙设置，然后计时25分钟");
+        assertNotNull(find(a.root,"分步操作"));shot("steps");assertNull(pending());
+        hit("1 · 蓝牙设置");assertNull(pending());hit("打开设置");
+        assertEquals(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS,pending().getAction());
+        assertNull(pending());hit("查看第 2 步");assertNull(pending());hit("取消");assertNull(pending());
+        a.onNewIntent(new Intent(Intent.ACTION_MAIN));waitUI();assertNotNull(find(a.root,"分步操作"));assertNull(pending());
+        hit("1 · 蓝牙设置\n已请求");assertNull(find(a.root,"打开设置"));assertNull(pending());
+    }
+    @Test public void localVoiceAndKeyboardRouteBeforeGPT()throws Exception{
+        start();online();
+        Intent dictation=new Intent().putStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS,
+            new java.util.ArrayList<>(java.util.List.of("设置一个五分钟的计时器")));
+        a.onActivityResult(51,android.app.Activity.RESULT_OK,dictation);waitUI();
+        assertNotNull(find(a.root,"提交给时钟"));assertNull(pending());hit("取消");
+        hit("键盘输入");
+        Field field=MainActivity.class.getDeclaredField("editor");field.setAccessible(true);
+        ((EditText)field.get(a)).setText("拨打12345");hit("发送");
+        assertNull(pending());hit("去拨号盘");
+        Intent dial=pending();assertEquals(Intent.ACTION_DIAL,dial.getAction());assertEquals("tel:12345",dial.getDataString());
+        hit("返回助手");command("我想专心复习半小时，怎么安排？");hit("让 GPT 规划");
+        assertNotNull(find(a.root,"发送并规划"));shot("planning");hit("取消");assertNull(pending());
+    }
+    @Test public void savedShortcuts()throws Exception{
+        start();hit("手表助手");command("打开勿扰设置，然后计时25分钟");hit("存为常用指令");
+        assertNull(pending());hit("确认收藏");shot("favorites");assertNull(pending());
+        hit("打开勿扰设置，然后计时25分钟");hit("查看步骤");assertNotNull(find(a.root,"分步操作"));assertNull(pending());
+        hit("结束");hit("常用指令");hit("打开勿扰设置，然后计时25分钟");hit("移除收藏");
+        assertNotNull(find(a.root,"还没有保存的指令"));
+        a.back();command("五分钟后提醒我拿书");assertNull(find(a.root,"存为常用指令"));assertNull(pending());
+    }
+    @Test public void sharingAndStatusStayUserControlled()throws Exception{
+        start();online();hit("手表助手");hit("手表状态");hit("请 GPT 给建议");
+        assertNotNull(find(a.root,"分享状态"));assertNotNull(find(a.root,"发送给 GPT"));
+        assertNull(pending());hit("取消");a.back();
+        a.onNewIntent(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"一段分享的文字"));
+        waitUI();assertNotNull(find(a.root,"请 GPT 总结"));assertNull(pending());a.back();
+        assertFalse(WatchBridge.shareable("private:WanYu_01.png"));
+        assertFalse(WatchBridge.shareable("content://other/external/images/media/123"));
+        assertFalse(WatchBridge.shareable("content://media/external/images/media/1?file=else"));
+        Intent chooser=WatchBridge.sharePng("content://media/external/images/media/123");
+        Intent image=chooser.getParcelableExtra(Intent.EXTRA_INTENT,Intent.class);
+        assertEquals("image/png",image.getType());assertEquals(Intent.ACTION_SEND,image.getAction());
+        assertTrue((image.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION)!=0);
+        assertFalse((image.getFlags()&Intent.FLAG_GRANT_WRITE_URI_PERMISSION)!=0);
+        assertEquals("content://media/external/images/media/123",image.getClipData().getItemAt(0).getUri().toString());
+    }
+    @Test public void typedHandoffs()throws Exception{
+        java.time.ZonedDateTime now=java.time.ZonedDateTime.parse("2026-12-17T21:30:00+08:00[Asia/Shanghai]");
+        Intent alarm=WatchBridge.intent(Command.local("明早七点半的闹钟",now).get(0));
+        assertEquals(android.provider.AlarmClock.ACTION_SET_ALARM,alarm.getAction());
+        assertEquals(7,alarm.getIntExtra(android.provider.AlarmClock.EXTRA_HOUR,-1));
+        assertEquals(30,alarm.getIntExtra(android.provider.AlarmClock.EXTRA_MINUTES,-1));
+        Intent calendar=WatchBridge.intent(Command.local("新建日程明天上午九点练琴",now).get(0));
+        assertEquals(Intent.ACTION_INSERT,calendar.getAction());
+        assertEquals(android.provider.CalendarContract.Events.CONTENT_URI,calendar.getData());
+        assertEquals("练琴",calendar.getStringExtra(android.provider.CalendarContract.Events.TITLE));
+        assertEquals(1800000,calendar.getLongExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME,0)
+            -calendar.getLongExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME,0));
+        Intent geo=WatchBridge.intent(Command.local("导航到A&B公园",now).get(0));
+        assertEquals("geo",geo.getData().getScheme());assertFalse(geo.getDataString().contains("&"));
+        assertTrue(WatchBridge.matches("三星健康","Samsung Health"));assertTrue(WatchBridge.matches("闹钟","Alarm"));
+        assertFalse(WatchBridge.matches("电话","录音机"));
+    }
+    @Test public void localSuggestionsFromMockGPT()throws Exception{
+        String json="[\"打开勿扰设置\",\"计时25分钟\"]";
+        String sse="data: "+new JSONObject().put("type","response.output_text.delta").put("delta",json).toString()
+            +"\n\ndata: {\"type\":\"response.completed\"}\n\n";
+        Live mock=new Live(){
+            @Override java.net.HttpURLConnection open(String url,String body,String token,boolean streaming)throws Exception{
+                JSONObject request=new JSONObject(body);
+                assertEquals(Command.PROMPT,request.getString("instructions"));
+                assertEquals(1,request.getJSONArray("input").length());
+                assertEquals("专注学习",request.getJSONArray("input").getJSONObject(0).getString("content"));
+                assertFalse(request.getBoolean("store"));assertFalse(body.contains("com.android"));
+                return new java.net.HttpURLConnection(new java.net.URL(url)){
+                    public void connect(){} public void disconnect(){} public boolean usingProxy(){return false;}
+                    public int getResponseCode(){return 200;}
+                    public InputStream getInputStream(){return new ByteArrayInputStream(Plan.utf(sse));}
+                };
+            }
+        };
+        JSONObject profile=new JSONObject().put("access_token","mock").put("model","test").put("scope",Plan.GRANT)
+            .put("expires_at",Plan.now()+3600);
+        java.util.List<Command> steps=mock.suggest(profile,"专注学习",p->{});
+        assertEquals(2,steps.size());assertEquals(1500,steps.get(1).seconds);
+    }
+    @Test @Config(qualifiers="zh-rCN-w198dp-h198dp-round-watch-xhdpi",fontScale=1.3f)
+    public void smallAssistant()throws Exception{
+        start();hit("手表助手");shot("smallassistant");fit("说指令");fit("快捷操作");fit("全部应用");
+        hit("快捷操作");shot("smallkeys");fit("计时器");fit("蓝牙");
     }
     @Test public void demo()throws Exception{
         start();shot("start");hit("本地体验");shot("demo");hit("阅读示例");shot("example");

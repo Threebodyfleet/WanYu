@@ -1,8 +1,8 @@
 # 腕语 WanYu · 三星手表端 GPT
 
-**抬腕问 GPT，转动表圈读回答。**
+**抬腕问 GPT，转动表圈读回答，还能把建议变成手表上的操作。**
 
-腕语是一款为三星 Galaxy Watch 独立开发的开源 GPT 客户端，面向 **One UI 8 Watch 及以上**。用现有的 ChatGPT 账号完成套餐授权后，手表就能独立联网，直接向 OpenAI 提问。无需单独配置 API Key，也无需手机或电脑转发。
+腕语是一款为三星 Galaxy Watch 独立开发的开源 GPT 客户端，面向 **One UI 8 Watch 及以上**。用现有的 ChatGPT 账号完成套餐授权后，手表就能独立联网，直接向 OpenAI 提问。无需单独配置 API Key，也无需手机或电脑转发。1.3 新增「手表助手」，可以在未登录时使用本机指令。
 
 [下载最新版本](https://github.com/Threebodyfleet/WanYu/releases/latest) · [Windows 安装助手](https://github.com/Threebodyfleet/WanYu/releases/latest/download/WanYu-Setup.exe) · [手表 APK](https://github.com/Threebodyfleet/WanYu/releases/latest/download/WanYu.apk) · [离线图文教程](https://github.com/Threebodyfleet/WanYu/releases/latest/download/WanYu-Guide.html)
 
@@ -16,11 +16,37 @@
 
 首次授权需要 Windows 助手。在线使用取决于[账号和所在地区](#账号与地区)。上图来自模拟测试，展示的是内置问答示例。腕语是第三方应用，与 OpenAI 和三星均无隶属关系。
 
+## 让 GPT 和手表应用一起工作
+
+<p align="center">
+  <img src="docs/assistant.png" width="29%" alt="手表助手提供说指令、打字、快捷操作与全部应用">
+  <img src="docs/steps.png" width="29%" alt="蓝牙设置和计时 25 分钟分步确认">
+  <img src="docs/timer.png" width="29%" alt="单独预览三分半倒计时">
+</p>
+
+打开「手表助手 → 说指令」或「打字」，试试 **「打开勿扰设置，然后计时 25 分钟」**。先点第一步，在系统中调整勿扰，再返回腕语点第二步，核对时长并提交给时钟。每组最多四步，按你选择的顺序逐项确认。常用组合可点「存为常用指令」，最多保存六条。下次从「常用指令」打开即可预览。
+
+| 你可以说 | 手表会怎么做 |
+| --- | --- |
+| 打开三星健康、打开天气 | 在手表上按名称查找，确认后打开。如果没找到，可在「全部应用」里选择。 |
+| 查看电量、现在几点了 | 显示时间、日期、电量、充电状态、可用空间和省电状态。 |
+| 倒计时三分半、明早七点半的闹钟 | 把时长或下一次响铃时间交给系统时钟，请在时钟里核对。 |
+| 打开蓝牙设置、调节亮度 | 跳到相应的设置页。缺少专用入口时尝试打开系统设置。 |
+| 暂停音乐、下一首、调小音量 | 向媒体播放器发送按键，或将媒体音量调低一格。 |
+| 添加日程明天下午三点读书、地图搜索人民公园 | 打开 30 分钟的日程草稿或地图搜索，之后由你保存或选择目的地。 |
+| 打开电话、写短信 | 打开拨号盘或短信编辑页。也可输入号码，最后由你拨出或发送。 |
+
+**让 GPT 规划。** 在助手里说「我想专心复习半小时，怎么安排？」若本机没有识别出指令，可以点「让 GPT 规划」。已有回答可点「交给手表」。核对文字后点「发送并规划」，腕语会检查建议，只展示支持的操作。GPT 无法直接执行指令。规划只使用本次提交的文字，不上传手表应用列表。
+
+**与其他应用分享。** 支持系统分享菜单时，可将纯文本分享给腕语，预览后再决定是否交给 GPT 总结。也可分享单条 GPT 回答或已存入系统图库的 PNG。在「手表状态」里点「请 GPT 给建议」可先查看将发送的状态信息。这两种单独的问答不带入原有对话。
+
+**双击主页键启动。** 在「手表助手 → 按键与启动」选择「启动时进助手」。若当前固件允许，可按[三星按键设置说明](https://www.samsung.com.cn/support/mobile-devices/how-to-customize-the-home-key-settings-on-my-samsung-galaxy-watch/)把主页键双击操作设为腕语。无需常驻监听。部分固件会限制按键映射、系统设置页或跨应用操作。接收应用决定是否响应，看到「已请求」后请在目标应用中确认结果。
+
 ## 安装与更新
 
 1. 在 Windows 上打开 `WanYu-Setup.exe`。助手已包含签名 APK。可先用 `Get-FileHash .\WanYu-Setup.exe` 对照同一版本的 `SHA256SUMS.txt`。Windows 程序没有发行商签名。
 2. 让电脑和手表连上同一个可信 Wi-Fi。按助手指引在手表开启无线调试，输入配对页的地址和六位码，再填无线调试主页的连接端口。
-3. 点「安装到手表」。**从 1.0 或 1.1 升级时请保留旧版**。「仅登录」会跳过更新。原有登录仍有效时，选「完成安装，断开连接」。
+3. 点「安装到手表」。**从 1.0、1.1 或 1.2 升级时请保留旧版**。「仅登录」会跳过更新。原有登录仍有效时，选「完成安装，断开连接」。
 4. 首次授权时，在电脑和手表上核对四位字符，在浏览器中的 OpenAI 官方页面登录。结束后关闭无线调试和 ADB 调试。只想体验界面时，可以直接在手表上选「本地体验」。
 
 已有 ADB 时可用 `adb -s 手表IP:连接端口 install -r WanYu.apk`。首次登录和重新授权仍需要 Windows 助手。请勿向他人提供配对码、登录回调地址或令牌。
@@ -36,7 +62,7 @@
 
 ## 账号与地区
 
-应用遵循 [Sign in with ChatGPT 个人和开源工具流程](https://developers.openai.com/siwc/token-sharing-open-source)。使用需要账号具备相应的套餐用量授权，且手表能在[支持的地区](https://help.openai.com/en/articles/7947663)直接连接 OpenAI。中国大陆目前不在服务支持地区名单内，国行手表也可以使用本地体验。无需自行配置 API Key。授权不会导入 ChatGPT 的对话或记忆。可以在 [ChatGPT 设置](https://chatgpt.com/settings/usage)查看用量和限制。
+应用遵循 [Sign in with ChatGPT 个人和开源工具流程](https://developers.openai.com/siwc/token-sharing-open-source)。使用需要账号具备相应的套餐用量授权，且手表能在[支持的地区](https://help.openai.com/en/articles/7947663)直接连接 OpenAI。中国大陆目前不在服务支持地区名单内，在国行手表上仍可使用手表助手的本机指令和本地示例。无需自行配置 API Key。授权不会导入 ChatGPT 的对话或记忆。可以在 [ChatGPT 设置](https://chatgpt.com/settings/usage)查看用量和限制。
 
 ## 在手表上画图
 
@@ -67,6 +93,8 @@ python build.py --sdk "C:\Android\Sdk" --desktop
 - 腕表生成每次授权的新 state、nonce 和 PKCE 验证值。电脑使用系统浏览器打开官方登录页，将一次性回调传回腕表。手表通过 HTTPS 换取令牌，验证签名和身份。助手不接收访问令牌或刷新令牌。
 - `Vault.java` 使用 Android Keystore 和 AES-GCM 保存账号记录，按注册 ID 分开。选择退出登录时应用尝试撤销会话并清除本地令牌，保留再次登录用的注册标识和账号标签。彻底移除本机数据请清除应用数据。请在 ChatGPT 设置中管理授权。
 - `Plan.java` 和 `Live.java` 按账号读取模型目录，请求公开的 Responses 接口，设定 store=false、stream=true。手表仅在内存保留至多六轮，下一轮提交必要的上下文。没有分析 SDK 或单独聊天服务器。语音识别和朗读由用户的系统服务处理，可能联网。
+- `Command.java` 解析中文指令并检查 GPT 返回的操作建议。`Assistant.java` 提供预览和确认，`WatchBridge.java` 通过 Android [公开应用入口](https://developer.android.com/guide/components/intents-common)、[时钟接口](https://developer.android.com/reference/android/provider/AlarmClock)及[系统分享](https://developer.android.com/training/sharing/send)调用接收应用。应用只查询[可从启动器打开的入口](https://developer.android.com/training/package-visibility/declaring)，不读取其他应用界面、通知、通讯录或短信。
+- 除联网外，1.3 增加向时钟提交任务和调整媒体音量的权限。收藏仅在本机保存规范化的操作名称和计时时长，不能收藏电话、短信、地点、日程、具体闹钟或带备注的计时。可在「常用指令」里移除。未完成的步骤仅在当前进程内保留。
 - Windows 助手从 Google 官方地址获取 Platform-Tools 37.0.4，核对整个 ZIP 和三个执行文件的 SHA-256。若旁边已有同版本、哈希一致的 platform-tools 目录，会直接使用。没有 Windows 代码签名证书，构建过程只签名 APK。工具下载地址和哈希在 desktop/Installer.cs。
 
 ## 复测
@@ -79,7 +107,7 @@ python tests/run.py json-20250517.jar
 python tests/ui.py --download
 ```
 
-测试覆盖随机生成的 RSA 签名、授权状态、协议错误、凭据轮换、流式回答、模型过滤、上下文边界、地址校验及跨进程登录回调。不会连接真实账号。`tests/ui.py` 运行 Robolectric 4.18.1 的 API 36 和 37 界面测试。模拟图在 `build/screens/`。测试用内存对象代替系统密钥库，测试资源与依赖均不打入 APK。Windows 安装界面可用 `tests/Render.cs` 检查。
+测试覆盖随机生成的 RSA 签名、授权状态、协议错误、凭据轮换、流式回答、模型过滤、上下文边界、地址校验、跨进程登录回调、本机指令、分步确认和跨应用分享。不会连接真实账号。`tests/ui.py` 运行 Robolectric 4.18.1 的 API 36 和 37 界面测试。模拟图在 `build/screens/`。测试用内存对象代替系统密钥库，测试资源与依赖均不打入 APK。Windows 安装界面可用 `tests/Render.cs` 检查。
 
 ## 开源许可
 
