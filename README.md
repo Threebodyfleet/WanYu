@@ -1,17 +1,20 @@
-# 腕语 · WanYu
+# 腕语 WanYu · 三星手表端 GPT
 
-在三星 Galaxy Watch 上用中文提问、听回答、画插画。面向 **One UI 8 Watch 及更新系统**，按圆屏尺寸调整布局。安装和账号授权完成后，手表可独立联网，无需手机或电脑转发请求。
+**抬腕问 GPT，转动表圈读回答。**
+
+腕语是一款为三星 Galaxy Watch 独立开发的开源 GPT 客户端，面向 **One UI 8 Watch 及以上**。用现有的 ChatGPT 账号完成套餐授权后，手表就能独立联网，直接向 OpenAI 提问。无需单独配置 API Key，也无需手机或电脑转发。
 
 [下载最新版本](https://github.com/Threebodyfleet/WanYu/releases/latest) · [Windows 安装助手](https://github.com/Threebodyfleet/WanYu/releases/latest/download/WanYu-Setup.exe) · [手表 APK](https://github.com/Threebodyfleet/WanYu/releases/latest/download/WanYu.apk) · [离线图文教程](https://github.com/Threebodyfleet/WanYu/releases/latest/download/WanYu-Guide.html)
 
 <p align="center">
-  <img src="docs/home.png" width="22%" alt="腕语首页">
-  <img src="docs/bezel.png" width="22%" alt="三档表圈速度">
-  <img src="docs/coastview.png" width="22%" alt="海边落日插画">
-  <img src="docs/foxview.png" width="22%" alt="透明小狐狸图标">
+  <img src="docs/home.png" width="29%" alt="点麦克风用中文提问">
+  <img src="docs/answer.png" width="29%" alt="在圆屏上阅读关于白天能否看见月亮的示例回答">
+  <img src="docs/follow-up.png" width="29%" alt="在回答底部继续追问或朗读">
 </p>
 
-上图来自 Android 模拟测试。两幅画是本地预设示例。项目采用 [MIT 许可](LICENSE.txt)，独立开发，与三星和 OpenAI 均无隶属关系。Android SDK Platform-Tools、Microsoft .NET、操作系统和第三方服务适用各自的条款。
+白天抬头看见月亮，点一下手表上的麦克风，问「为什么白天也能看见月亮？」转动表圈看回答，或者点朗读。想知道更多，接着问「那什么时候最容易看到？」就行。腕语会带上最近六轮问答的上下文。
+
+首次授权需要 Windows 助手。在线使用取决于[账号和所在地区](#账号与地区)。上图来自模拟测试，展示的是内置问答示例。腕语是第三方应用，与 OpenAI 和三星均无隶属关系。
 
 ## 安装与更新
 
@@ -22,9 +25,10 @@
 
 已有 ADB 时可用 `adb -s 手表IP:连接端口 install -r WanYu.apk`。首次登录和重新授权仍需要 Windows 助手。请勿向他人提供配对码、登录回调地址或令牌。
 
-## 在 Galaxy Watch 上使用
+## 在手表上使用 GPT
 
-- **问答**　语音识别后先确认问题，或者点键盘输入。在回答底部追问或朗读。中文语音依赖系统服务，语音识别不可用时可以打字。
+- **切换模型**　点「更多选项 → 选择模型」，从当前 ChatGPT 账号可用的模型中选择。默认使用列表中的第一个模型。
+- **语音和键盘**　说完先确认识别结果，再发送给 GPT。回答会逐步显示。中文语音输入和朗读依赖手表的系统服务，也可以直接打字。
 - **表圈**　转动实体表圈，或在支持并启用了触控表圈的机型上沿屏幕边缘滑动。点「更多选项 → 表圈速度」选择慢速、标准或快速。也可直接上下滑动阅读。
 - **省电**　等待问答、画图或授权时，应用最多主动保持亮屏 30 秒。手表报告息屏或低功耗显示状态时，应用隐藏内容并停止朗读。实际亮屏时间由系统设置决定。
 
@@ -35,6 +39,11 @@
 应用遵循 [Sign in with ChatGPT 个人和开源工具流程](https://developers.openai.com/siwc/token-sharing-open-source)。使用需要账号具备相应的套餐用量授权，且手表能在[支持的地区](https://help.openai.com/en/articles/7947663)直接连接 OpenAI。中国大陆目前不在服务支持地区名单内，国行手表也可以使用本地体验。无需自行配置 API Key。授权不会导入 ChatGPT 的对话或记忆。可以在 [ChatGPT 设置](https://chatgpt.com/settings/usage)查看用量和限制。
 
 ## 在手表上画图
+
+<p align="center">
+  <img src="docs/coastview.png" width="32%" alt="内置示例，海边落日插画">
+  <img src="docs/foxview.png" width="32%" alt="内置示例，透明小狐狸图标">
+</p>
 
 首页点「画图」后说出或输入画面，选择插画或透明图标，再点「开始画图」。也可以直接说「帮我画一只橙色的小狐狸」。按图放大，转动表圈或用双指缩放，放大后可拖动细看。点「保存 PNG」后在「我的画作」查看最近 60 张。本地体验内提供海边落日和小狐狸两份预设绘图数据，供离线验证保存。
 
@@ -71,6 +80,10 @@ python tests/ui.py --download
 ```
 
 测试覆盖随机生成的 RSA 签名、授权状态、协议错误、凭据轮换、流式回答、模型过滤、上下文边界、地址校验及跨进程登录回调。不会连接真实账号。`tests/ui.py` 运行 Robolectric 4.18.1 的 API 36 和 37 界面测试。模拟图在 `build/screens/`。测试用内存对象代替系统密钥库，测试资源与依赖均不打入 APK。Windows 安装界面可用 `tests/Render.cs` 检查。
+
+## 开源许可
+
+腕语采用 [MIT 许可](LICENSE.txt)。Android SDK Platform-Tools、Microsoft .NET、操作系统和第三方服务适用各自的条款。
 
 ## 参考
 
